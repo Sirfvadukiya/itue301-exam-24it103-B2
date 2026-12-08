@@ -1,0 +1,5 @@
+import {Router} from 'express';import Doctor from '../models/Doctor.js';import {authenticate,allowRoles} from '../middleware/auth.js';import {cacheGet,cacheSet,cacheDeletePattern} from '../services/cache.js';
+const router=Router();
+router.get('/',async(req,res,next)=>{try{const key=`doctors:${req.query.specialization||'all'}`;const cached=await cacheGet(key);if(cached)return res.json({...cached,cache:'HIT'});const filter={available:true};if(req.query.specialization)filter.specialization=new RegExp(req.query.specialization,'i');const doctors=await Doctor.find(filter).sort({name:1}).lean();const data={success:true,count:doctors.length,doctors};await cacheSet(key,data,60);res.json({...data,cache:'MISS'});}catch(e){next(e);}});
+router.patch('/:id',authenticate,allowRoles('admin'),async(req,res,next)=>{try{const doctor=await Doctor.findByIdAndUpdate(req.params.id,req.body,{new:true,runValidators:true});if(!doctor)return res.status(404).json({success:false,message:'Doctor not found'});await cacheDeletePattern('doctors:');res.json({success:true,doctor});}catch(e){next(e);}});
+export default router;
